@@ -130,6 +130,11 @@ summary{cursor:pointer;color:var(--soft);font-size:15px;min-height:36px}
 .pairs li{display:flex;gap:12px;align-items:center;background:var(--tint);border-radius:12px;padding:8px 14px;flex-wrap:wrap}
 .pairs .z{margin-left:auto;font:400 18px Huninn,sans-serif;letter-spacing:.1em}
 .pairs .x{border:0;background:none;color:var(--red);cursor:pointer;min-height:36px;padding:0 4px;margin-left:auto}
+.lost{background:var(--tint);border-radius:18px;padding:22px;margin-top:8px}
+.lost p{margin:0 0 6px}.lost .lead{font-size:20px}
+.copy{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+.btns .copy{margin-left:0}
+.linkbox{width:100%;min-height:40px;border:1.5px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--sheet);color:var(--ink);font-size:14px}
 @media(max-width:600px){.reveal{grid-template-columns:1fr}}
 </style>
 <section id="s2">
@@ -164,6 +169,23 @@ if (!token || token.length < 16){
   token = [...a].map(b => b.toString(16).padStart(2, '0')).join('');
   store('zygift-token', token);
 }
+// A personal link (…#k=<key>) lets someone use their entry from another phone or browser.
+const km = /^#k=([0-9a-f]{32})$/.exec(location.hash);
+if (km){ token = km[1]; store('zygift-token', token); try { history.replaceState(null, '', location.pathname + location.search); } catch(e){} }
+function personalLink(t){ const u = new URL(location.pathname, location.origin); u.searchParams.set('room', ROOM); return u.href + '#k=' + t; }
+function copyBtn(label, url, cls){
+  const wrap = el('span', 'copy'), b = el('button', cls || 'btn quiet', label); b.type = 'button';
+  b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(url); b.textContent = '已複製'; setTimeout(() => { b.textContent = label; }, 2000); }
+    catch(e){
+      if (wrap.querySelector('input')) return;
+      const i = el('input'); i.type = 'text'; i.readOnly = true; i.value = url; i.className = 'linkbox';
+      wrap.append(i); i.focus(); i.select();
+    }
+  });
+  wrap.append(b); return wrap;
+}
+const LOST = '這個瀏覽器認不出你。如果你有寫願望，請用當初送出的那個瀏覽器打開（例如 LINE 裡開的網頁），或請主辦人傳你的個人連結給你。';
 try { adminCode = sessionStorage.getItem('zygift-admin') || ''; } catch(e){}
 
 async function rpc(fn, args){
@@ -220,7 +242,7 @@ function renderMine(){
     $('cancel').hidden = !meE;
     check(); return;
   }
-  if (!meE){ if (drawn) msg('gate', '你沒有參加這次抽籤。'); return; }
+  if (!meE){ if (drawn) msg('gate', '這個瀏覽器認不出你，請看下面的抽籤區。'); return; }
   const card = el('div', 'mine'), info = el('div');
   info.append(el('div', 'nm', meE.name), el('div', 'zyv', meE.hint));
   if (meE.cat) info.append(el('div', 'cat', meE.cat));
@@ -240,8 +262,10 @@ function renderMine(){
     });
     row.append(ed, del, dm);
   }
-  row.append(el('span', 'msg', '只有在這台裝置、這個瀏覽器才能修改。'));
   info.append(row);
+  const lr = el('div', 'btns'); lr.style.marginTop = '10px';
+  lr.append(copyBtn('複製我的個人連結', personalLink(token)), el('span', 'msg', '換手機或換瀏覽器時，用這個連結打開就認得你。只給自己用，別傳給別人。'));
+  info.append(lr);
   card.append(boxEl(' mine'), info);
   v.append(card);
 }
@@ -265,6 +289,10 @@ function renderDraw(){
       box.append(tag, side); $('result').append(box);
     } else if (meE){
       $('result').append(el('p', 'msg', '找不到你的配對，請主辦人清除結果後重新抽籤。'));
+    } else {
+      const box = el('div', 'lost');
+      box.append(el('p', 'lead', '看不到你抽到的願望？'), el('p', 'msg', LOST));
+      $('result').append(box);
     }
   }
   renderAdmin();
@@ -310,6 +338,18 @@ function renderAdmin(){
     }
   }
   d.append(ul);
+  const ppl = admin.people || [];
+  if (ppl.length){
+    d.append(el('p', 'msg', '有人換了手機或瀏覽器、看不到結果時，把他的個人連結傳給他。不要自己打開別人的連結，這個瀏覽器會變成那個人。'));
+    const ul2 = el('ul', 'pairs');
+    for (const p of ppl){
+      const li = el('li'); li.append(el('span', null, p.name));
+      if (p.token) li.append(copyBtn('複製個人連結', personalLink(p.token), 'x'));
+      else li.append(el('span', 'msg', '請先在 Supabase 執行更新的 SQL'));
+      ul2.append(li);
+    }
+    d.append(ul2);
+  }
   if (admin.pairs){
     const row = el('div', 'btns'), b = el('button', 'btn quiet', '清除抽籤結果'), m = el('span', 'msg'); b.type = 'button';
     b.addEventListener('click', async () => {

@@ -115,7 +115,7 @@ begin
   if not found then raise exception 'bad_admin'; end if;
   return jsonb_build_object(
     'pairs', r.pairs,
-    'people', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'hint', hint) order by created_at)
+    'people', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'hint', hint, 'token', token) order by created_at)
                         from entries where room = p_room), '[]'::jsonb));
 end $$;
 
