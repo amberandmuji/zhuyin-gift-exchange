@@ -157,7 +157,7 @@ const ROOM = new URLSearchParams(location.search).get('room') || 'xmas2026-4peop
 
 const $ = id => document.getElementById(id);
 const ZY = [...'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ', 'ˊ', 'ˇ', 'ˋ', '˙'];
-const ERR = { locked: '已經抽籤了，願望已鎖定。', full: '名額已滿。', no_room: '找不到這個房間，請確認連結。', not_ready: '還沒到齊，不能抽籤。', bad_admin: '主辦碼不對。', bad_token: '這個瀏覽器無法建立身分，請換一個瀏覽器試試。', no_name: '找不到這個名字，請輸入你當初寫的名字。', dup_name: '有兩個人用同一個名字，請主辦人幫你查。', not_drawn: '還沒抽籤。' };
+const ERR = { locked: '已經抽籤了，願望已鎖定。', full: '名額已滿。', no_room: '找不到這個房間，請確認連結。', not_ready: '還沒到齊，不能抽籤。', bad_admin: '主辦碼不對。', bad_token: '這個瀏覽器無法建立身分，請換一個瀏覽器試試。', no_name: '找不到這個名字，請輸入你當初寫的名字。', dup_name: '有兩個人用同一個名字，請主辦人幫你查。', not_drawn: '還沒抽籤。', one_only: '這個瀏覽器已經查看過一個人的結果，不能再查其他名字。', taken: '這個名字已經在別的裝置查看過了。如果是你本人，請找主辦人幫你解除。' };
 const hint = $('hint'), f = $('f');
 let N = 4, people = [], meE = null, gift = null, drawn = false, ready = false, editing = false, dirty = false;
 let seen = new Set(), prevDrawn = null, admin = null, adminCode = '', named = null;
@@ -295,17 +295,13 @@ function renderDraw(){
       const side = el('div', 'rside');
       if (named && !gift) side.append(el('p', 'msg', `${named.me}，這是你抽到的：`));
       side.append(el('p', 'lead', `${g.name} 想要的東西，每個字的開頭是「${g.hint}」。`), el('p', 'msg', '猜出來就去買吧。記得保密，別讓對方知道是你抽到的。'));
-      if (named && !gift){
-        const back = el('button', 'btn quiet', '不是我，重新輸入'); back.type = 'button';
-        back.addEventListener('click', () => { named = null; renderDraw(); });
-        side.append(back);
-      }
+      if (named && !gift) side.append(el('p', 'msg', `這個瀏覽器已經綁定「${named.me}」，不能再查其他人的結果。`));
       box.append(tag, side); $('result').append(box);
     } else if (meE){
       $('result').append(el('p', 'msg', '找不到你的配對，請主辦人清除結果後重新抽籤。'));
     } else {
       const box = el('form', 'lost'); box.autocomplete = 'off';
-      box.append(el('p', 'lead', '輸入你的名字，看你抽到誰'), el('p', 'msg', '請輸入你寫願望時填的名字。'));
+      box.append(el('p', 'lead', '輸入你的名字，看你抽到誰'), el('p', 'msg', '請輸入你寫願望時填的名字。每個名字只能在一個裝置查看，查過之後這個瀏覽器也不能再查別人。'));
       const row = el('div', 'btns'), inp = el('input'), go = el('button', 'btn', '看結果'), m = el('span', 'msg');
       inp.type = 'text'; inp.maxLength = 20; inp.placeholder = '你的名字'; inp.id = 'lookup'; inp.setAttribute('aria-label', '你的名字'); inp.style.maxWidth = '260px';
       go.type = 'submit';
@@ -313,7 +309,7 @@ function renderDraw(){
         e.preventDefault();
         const name = inp.value.trim(); if (!name) return;
         go.disabled = true; m.textContent = '查詢中…'; m.className = 'msg';
-        try { named = await rpc('draw_by_name', { p_room: ROOM, p_name: name }); renderDraw(); }
+        try { named = await rpc('draw_by_name', { p_room: ROOM, p_name: name, p_token: token }); renderDraw(); }
         catch(err){ m.textContent = err.message; m.className = 'msg err'; go.disabled = false; }
       });
       row.append(inp, go, m); box.append(row);
@@ -366,12 +362,21 @@ function renderAdmin(){
   d.append(ul);
   const ppl = admin.people || [];
   if (ppl.length){
-    d.append(el('p', 'msg', '有人換了手機或瀏覽器、看不到結果時，把他的個人連結傳給他。不要自己打開別人的連結，這個瀏覽器會變成那個人。'));
+    d.append(el('p', 'msg', '有人的名字被別的裝置查過了，按「解除」讓他重新查。也可以直接把個人連結傳給他。不要自己打開別人的連結，這個瀏覽器會變成那個人。'));
     const ul2 = el('ul', 'pairs');
     for (const p of ppl){
       const li = el('li'); li.append(el('span', null, p.name));
+      if (p.viewed){
+        li.append(el('span', 'msg', '已用名字查看'));
+        const u = el('button', 'x', '解除'); u.type = 'button'; u.style.marginLeft = '0';
+        u.addEventListener('click', async () => {
+          if (u.dataset.sure !== '1'){ u.dataset.sure = '1'; u.textContent = '確定解除'; return; }
+          u.disabled = true;
+          try { await rpc('admin_unlock', { p_room: ROOM, p_admin: adminCode, p_id: p.id }); await refresh(); } catch(e){ u.textContent = e.message; }
+        });
+        li.append(u);
+      }
       if (p.token) li.append(copyBtn('複製個人連結', personalLink(p.token), 'x'));
-      else li.append(el('span', 'msg', '請先在 Supabase 執行更新的 SQL'));
       ul2.append(li);
     }
     d.append(ul2);
@@ -400,7 +405,10 @@ async function refresh(){
   try {
     const s = await rpc('room_state', { p_room: ROOM, p_token: token });
     if (!s){ msg('gate', ERR.no_room, true); busy = false; return; }
-    N = s.size || 4; people = s.people || []; meE = s.me; gift = s.gift; drawn = !!s.drawn;
+    N = s.size || 4; people = s.people || []; meE = s.me; drawn = !!s.drawn;
+    // s.as: this browser already revealed that person's result by name (locked to them).
+    if (s.me){ gift = s.gift; named = null; }
+    else { gift = null; named = s.as && s.gift ? Object.assign({ me: s.as }, s.gift) : null; }
     if (!ready){ ready = true; prevDrawn = drawn; }
     if (adminCode && (admin || $('admin').querySelector('details[open]'))){
       try { admin = await rpc('admin_view', { p_room: ROOM, p_admin: adminCode }); } catch(e){ admin = null; }
