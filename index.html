@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>注音交換禮物</title>
+<meta name="claude:search" content="A shared Christmas gift-exchange page for four friends. Each person enters their name and a hint for the gift they want, written as zhuyin (bopomofo) initials, and can edit or delete it before the draw; the page shows who has submitted as wrapped boxes under the tree. Then a random draw gives everyone someone else's hint, never their own, to guess and buy. Clean white and fir green with red ribbons and rounded Taiwanese lettering. Also called a Secret Santa, 交換禮物 or 注音猜謎 draw.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clean, cheerful, a little party among friends — Taiwanese, not Hollywood Christmas
+   IDEA: four wrapped presents waiting under the tree; each one is a person's wish
+   PICTURE: a fir-green band holding four gift boxes (seen from above, ribbon cross + bow) that fill as people submit
+   COLOUR and TYPE: fir #0e4a35, snow white #ffffff, ribbon red #c8102e, bow gold #e3b341, ink #17261f; Huninn rounded for display and 注音, Noto Sans TC for text
+   LAYOUT: left-aligned title in the green band, boxes below it; white sheet beneath with "your wish" then "the draw" */
+:root{color-scheme:light dark;--fir:light-dark(#0e4a35,#0a2c20);--sheet:light-dark(#ffffff,#10201a);--ink:light-dark(#17261f,#edf3ef);--soft:light-dark(#5a6b63,#9eb3a9);--line:light-dark(#e3eae6,#24392f);--tint:light-dark(#f3f7f5,#152a22);--red:light-dark(#c8102e,#ff5a6b);--gold:#e3b341}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sheet);color:var(--ink);font:16px/1.65 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input{font:inherit}
+[hidden]{display:none!important}
+.wrap{max-width:900px;margin:0 auto;padding-inline:max(5vw,18px)}
+.zy{font-family:Huninn,"Noto Sans TC",sans-serif}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="bow" viewBox="0 0 64 40"><path d="M32 20C22 4 6 2 4 12s14 14 28 8Z"/><path d="M32 20C42 4 58 2 60 12S46 26 32 20Z"/><path d="M30 20 22 38h6l4-10 4 10h6l-8-18Z" opacity=".85"/><circle cx="32" cy="20" r="5"/></symbol>
+</defs></svg>
+
+<style>
+.band{background:var(--fir);color:#fff;padding:clamp(30px,5vw,56px) 0 clamp(34px,5vw,52px)}
+h1{font:400 clamp(40px,7.5vw,60px)/1.05 Huninn,"Noto Sans TC",sans-serif;margin:0;letter-spacing:.02em}
+.lede{margin:12px 0 0;max-width:40ch;color:#d6e7df;font-size:17px}
+.shelf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,3vw,28px);margin-top:clamp(28px,4vw,40px)}
+.slot{text-align:center}
+.box{position:relative;aspect-ratio:1;border-radius:14px;display:block}
+.box.empty{border:2px dashed rgba(255,255,255,.28);display:grid;place-items:center;color:rgba(255,255,255,.5);font-size:14px}
+.box.full{--p:#fff;--r:var(--red);background:linear-gradient(var(--r),var(--r)) center/15% 100% no-repeat,linear-gradient(var(--r),var(--r)) center/100% 15% no-repeat,radial-gradient(circle at 25% 25%,rgba(14,74,53,.1) 7%,transparent 8%) 0 0/22% 22%,var(--p);box-shadow:0 14px 22px -14px rgba(0,0,0,.6),inset 0 -6px 0 rgba(0,0,0,.06)}
+.slot:nth-child(even) .box.full{--p:#c8102e;--r:var(--gold);background:linear-gradient(var(--r),var(--r)) center/15% 100% no-repeat,linear-gradient(var(--r),var(--r)) center/100% 15% no-repeat,radial-gradient(circle at 25% 25%,rgba(255,255,255,.16) 7%,transparent 8%) 0 0/22% 22%,var(--p)}
+.box svg{position:absolute;left:50%;top:50%;width:50%;height:33%;transform:translate(-50%,-62%);fill:#9e0b24;stroke:#fff;stroke-width:2.5;paint-order:stroke;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+.slot:nth-child(even) .box svg{fill:#c9952a}
+.box.mine{outline:3px solid var(--gold);outline-offset:5px}
+.box.pop{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+.shake .box.full{animation:jig .7s ease-in-out}
+.shake .slot:nth-child(2) .box.full{animation-delay:.08s}.shake .slot:nth-child(3) .box.full{animation-delay:.16s}.shake .slot:nth-child(4) .box.full{animation-delay:.24s}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+@keyframes jig{25%{transform:rotate(-6deg) translateY(-6px)}50%{transform:rotate(5deg)}75%{transform:rotate(-3deg) translateY(-3px)}}
+.who{margin-top:12px;font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who.wait{color:rgba(255,255,255,.5);font-weight:400}
+.tally{margin-top:clamp(20px,3vw,28px);color:#d6e7df;font-size:15px}
+.tally b{color:#fff;font:400 22px Huninn,sans-serif;margin-right:4px}
+@media(max-width:560px){.shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 26px;max-width:340px}}
+</style>
+<header class="band">
+  <div class="wrap">
+    <h1>注音交換禮物</h1>
+    <p class="lede">把想要的禮物寫成注音開頭，抽到的人要猜出是什麼，然後買來送你。</p>
+    <div class="shelf" id="shelf" aria-label="提交狀態"></div>
+    <p class="tally" id="tally" aria-live="polite"><b>0</b>/ 4 人已寫好願望</p>
+  </div>
+</header>
+
+<style>
+main{padding:clamp(32px,5vw,56px) 0 48px}
+section+section{margin-top:clamp(40px,6vw,64px);padding-top:clamp(32px,5vw,48px);border-top:1px solid var(--line)}
+h2{font:400 clamp(26px,4vw,32px)/1.2 Huninn,"Noto Sans TC",sans-serif;margin:0;display:flex;align-items:center;gap:12px}
+h2 i{font-style:normal;flex:none;width:34px;height:34px;border-radius:50%;background:var(--fir);color:#fff;display:grid;place-items:center;font-size:17px}
+.desc{color:var(--soft);margin:8px 0 22px;max-width:56ch}
+label{display:block;font-weight:500;font-size:15px;margin:0 0 6px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px}
+.field{margin-bottom:16px}
+input[type=text]{width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--sheet);color:var(--ink);font-size:17px}
+input.big{font:400 26px/1.2 Huninn,"Noto Sans TC",sans-serif;letter-spacing:.14em}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.kb{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px;margin-top:8px}
+.kb button{min-height:40px;border:0;border-radius:8px;background:var(--tint);color:var(--ink);font:400 18px Huninn,"Noto Sans TC",sans-serif;cursor:pointer;padding:0}
+.kb button:hover{background:var(--line)}
+.kb .w{grid-column:span 2;font:500 14px "Noto Sans TC",sans-serif}
+.kbh{font-size:13px;color:var(--soft);margin:6px 0 0}
+.btns{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{min-height:48px;padding:0 22px;border:0;border-radius:999px;background:var(--red);color:#fff;font-weight:700;cursor:pointer;white-space:nowrap}
+.btn.quiet{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line);font-weight:500}
+.btn.danger{background:transparent;color:var(--red);box-shadow:inset 0 0 0 1.5px currentColor;font-weight:500}
+.btn:disabled{opacity:.4;cursor:default}
+.msg{font-size:14px;color:var(--soft)}.msg.err{color:var(--red)}
+.mine{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;background:var(--tint);border-radius:18px;padding:22px}
+.mine .box{width:96px}
+.mine .zyv{font:400 clamp(30px,6vw,42px)/1.15 Huninn,"Noto Sans TC",sans-serif;letter-spacing:.14em;overflow-wrap:anywhere}
+.mine .nm{font-weight:700}
+.mine .cat{color:var(--soft);font-size:15px}
+.mine .btns{margin-top:12px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.kb{grid-template-columns:repeat(8,minmax(0,1fr))}.kb button{min-height:44px}.mine{grid-template-columns:1fr}.mine .box{width:72px}}
+</style>
+<main class="wrap">
+<section id="s1">
+  <h2><i>1</i>寫下你想要的禮物</h2>
+  <p class="desc">每人一份：你的名字，加上想要禮物的注音開頭，例如「ㄕㄐㄎ」。抽籤前都能修改或刪除，其他人只看得到你已經寫好了。</p>
+  <div id="mineView"></div>
+  <form id="f" autocomplete="off" hidden>
+    <div class="grid">
+      <div class="field"><label for="nm">你的名字</label><input type="text" id="nm" maxlength="20" placeholder="小明"></div>
+      <div class="field"><label for="hint">注音提示</label><input type="text" class="big" id="hint" maxlength="30" placeholder="ㄅㄆㄇ"></div>
+    </div>
+    <div class="field">
+      <div class="kb" id="kb" aria-label="注音鍵盤"></div>
+      <p class="kbh">沒有注音輸入法也沒關係，直接點上面的符號。</p>
+    </div>
+    <div class="field"><label for="cat">補充提示（選填）</label><input type="text" id="cat" maxlength="40" placeholder="日用品，500 元以內"></div>
+    <div class="btns"><button class="btn" id="save" type="submit" disabled>送出願望</button><button class="btn quiet" id="cancel" type="button" hidden>取消</button><span class="msg" id="msg" aria-live="polite"></span></div>
+  </form>
+  <p class="msg" id="gate" aria-live="polite">連線中…</p>
+</section>
+
+<style>
+.reveal{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center}
+.tag{position:relative;margin:26px auto 0;width:100%;max-width:330px;background:var(--red);color:#fff;border-radius:16px 16px 24px 24px;padding:56px 24px 28px;text-align:center;transform:rotate(-2deg);box-shadow:0 22px 34px -20px rgba(200,16,46,.8);animation:land .7s cubic-bezier(.3,1.4,.5,1) both}
+.tag::before{content:"";position:absolute;top:20px;left:50%;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--sheet)}
+.tag::after{content:"";position:absolute;top:-26px;left:50%;width:2px;height:48px;background:var(--gold)}
+.tag .to{font-size:15px;color:#ffdfe3}
+.tag .zyv{font:400 clamp(40px,9vw,58px)/1.1 Huninn,"Noto Sans TC",sans-serif;letter-spacing:.14em;margin:10px 0;overflow-wrap:anywhere}
+.tag .cat{display:inline-block;font-size:15px;background:rgba(255,255,255,.16);border-radius:99px;padding:3px 14px}
+@keyframes land{from{transform:translateY(-30px) rotate(-8deg);opacity:0}}
+.rside p{margin:0 0 10px}
+.rside .lead{font:400 22px/1.4 Huninn,"Noto Sans TC",sans-serif}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;color:var(--soft);font-size:15px;min-height:36px}
+.pairs{list-style:none;margin:10px 0 14px;padding:0;display:grid;gap:6px}
+.pairs li{display:flex;gap:12px;align-items:center;background:var(--tint);border-radius:12px;padding:8px 14px;flex-wrap:wrap}
+.pairs .z{margin-left:auto;font:400 18px Huninn,sans-serif;letter-spacing:.1em}
+.pairs .x{border:0;background:none;color:var(--red);cursor:pointer;min-height:36px;padding:0 4px;margin-left:auto}
+@media(max-width:600px){.reveal{grid-template-columns:1fr}}
+</style>
+<section id="s2">
+  <h2><i>2</i>抽籤</h2>
+  <p class="desc" id="s2d">四個人都寫好後就能抽籤。每個人會抽到別人的願望，不會抽到自己的。</p>
+  <div class="btns" id="drawRow"><button class="btn" id="draw" type="button" disabled>開始抽籤</button><span class="msg" id="dmsg" aria-live="polite"></span></div>
+  <div id="result"></div>
+  <div id="admin"></div>
+</section>
+</main>
+
+<script>
+{
+// ── Fill these in from Supabase → Project Settings → API ─────────────────────
+const SUPABASE_URL = 'https://fcqsunvlxviwhyfhkkod.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Ok3Mt07WhpaOjgNWDkPPUQ_2ElqRaLf';
+// The room comes from the link: …/index.html?room=xmas2026-4peoplegift
+const ROOM = new URLSearchParams(location.search).get('room') || 'xmas2026-4peoplegift';
+// ─────────────────────────────────────────────────────────────────────────────
+
+const $ = id => document.getElementById(id);
+const ZY = [...'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ', 'ˊ', 'ˇ', 'ˋ', '˙'];
+const ERR = { locked: '已經抽籤了，願望已鎖定。', full: '名額已滿。', no_room: '找不到這個房間，請確認連結。', not_ready: '還沒到齊，不能抽籤。', bad_admin: '主辦碼不對。', bad_token: '這個瀏覽器無法建立身分，請換一個瀏覽器試試。' };
+const hint = $('hint'), f = $('f');
+let N = 4, people = [], meE = null, gift = null, drawn = false, ready = false, editing = false, dirty = false;
+let seen = new Set(), prevDrawn = null, admin = null, adminCode = '';
+
+function store(k, v){ try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch(e){ return null; } }
+let token = store('zygift-token');
+if (!token || token.length < 16){
+  const a = new Uint8Array(16); crypto.getRandomValues(a);
+  token = [...a].map(b => b.toString(16).padStart(2, '0')).join('');
+  store('zygift-token', token);
+}
+try { adminCode = sessionStorage.getItem('zygift-admin') || ''; } catch(e){}
+
+async function rpc(fn, args){
+  const headers = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' };
+  if (SUPABASE_KEY.startsWith('eyJ')) headers.Authorization = 'Bearer ' + SUPABASE_KEY;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body: JSON.stringify(args) });
+  const text = await res.text();
+  const body = text ? JSON.parse(text) : null;
+  if (!res.ok){ const code = body && body.message; throw new Error(ERR[code] || '連線出了問題，請稍後再試。'); }
+  return body;
+}
+
+$('kb').innerHTML = ZY.map(z => `<button type="button" data-k="${z}">${z}</button>`).join('') +
+  '<button type="button" class="w" data-k=" ">空格</button><button type="button" class="w" data-k="⌫">刪除一格</button>';
+$('kb').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const k = b.dataset.k;
+  hint.value = k === '⌫' ? [...hint.value].slice(0, -1).join('') : (hint.value + k).slice(0, 30);
+  dirty = true; check();
+});
+for (const el of [$('nm'), hint, $('cat')]) el.addEventListener('input', () => { dirty = true; check(); });
+
+function msg(id, t, err){ const m = $(id); m.textContent = t; m.className = 'msg' + (err ? ' err' : ''); }
+function check(){ $('save').disabled = !($('nm').value.trim() && hint.value.trim()) || drawn; }
+function el(tag, cls, text){ const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function boxEl(extra){ const b = el('div', 'box full' + (extra || '')); b.innerHTML = '<svg viewBox="0 0 64 40"><use href="#bow"/></svg>'; return b; }
+const isMe = p => meE && p.id === meE.id;
+
+function renderShelf(){
+  const shelf = $('shelf'); shelf.replaceChildren();
+  for (let i = 0; i < Math.max(N, people.length); i++){
+    const p = people[i], s = el('div', 'slot');
+    if (p){
+      const fresh = ready && !seen.has(p.id);
+      s.append(boxEl((isMe(p) ? ' mine' : '') + (fresh ? ' pop' : '')), el('div', 'who', isMe(p) ? `${p.name}（你）` : p.name));
+    } else s.append(el('div', 'box empty', '空位'), el('div', 'who wait', '還沒寫'));
+    shelf.append(s);
+  }
+  people.forEach(p => seen.add(p.id));
+  const n = Math.min(people.length, N);
+  $('tally').replaceChildren(el('b', null, String(n)), document.createTextNode(n >= N ? `/ ${N} 人到齊了` : `/ ${N} 人已寫好願望`));
+}
+
+function renderMine(){
+  const v = $('mineView'); v.replaceChildren();
+  const showForm = ready && !drawn && (!meE || editing);
+  f.hidden = !showForm;
+  if (!ready) return;
+  if (!meE && !drawn && people.length >= N){ f.hidden = true; msg('gate', `已經有 ${N} 個人寫好了，這次名額滿了。`); return; }
+  $('gate').textContent = '';
+  if (showForm){
+    if (!dirty){ $('nm').value = meE ? meE.name : ''; hint.value = meE ? meE.hint : ''; $('cat').value = meE && meE.cat ? meE.cat : ''; }
+    $('save').textContent = meE ? '儲存修改' : '送出願望';
+    $('cancel').hidden = !meE;
+    check(); return;
+  }
+  if (!meE){ if (drawn) msg('gate', '你沒有參加這次抽籤。'); return; }
+  const card = el('div', 'mine'), info = el('div');
+  info.append(el('div', 'nm', meE.name), el('div', 'zyv', meE.hint));
+  if (meE.cat) info.append(el('div', 'cat', meE.cat));
+  const row = el('div', 'btns');
+  if (drawn){
+    row.append(el('span', 'msg', '已經抽籤了，願望已鎖定。要修改的話，請主辦人先清除抽籤結果。'));
+  } else {
+    const ed = el('button', 'btn quiet', '編輯'); ed.type = 'button';
+    ed.addEventListener('click', () => { editing = true; dirty = false; renderMine(); hint.focus(); });
+    const del = el('button', 'btn danger', '刪除'); del.type = 'button';
+    const dm = el('span', 'msg');
+    del.addEventListener('click', async () => {
+      if (del.dataset.sure !== '1'){ del.dataset.sure = '1'; del.textContent = '確定刪除'; dm.textContent = '再按一次就會刪掉你的願望。'; setTimeout(() => { del.dataset.sure = ''; del.textContent = '刪除'; dm.textContent = ''; }, 4000); return; }
+      del.disabled = true; dm.textContent = '刪除中…';
+      try { await rpc('delete_entry', { p_room: ROOM, p_token: token }); editing = false; dirty = false; await refresh(); }
+      catch(e){ del.disabled = false; dm.textContent = e.message; dm.className = 'msg err'; }
+    });
+    row.append(ed, del, dm);
+  }
+  row.append(el('span', 'msg', '只有在這台裝置、這個瀏覽器才能修改。'));
+  info.append(row);
+  card.append(boxEl(' mine'), info);
+  v.append(card);
+}
+
+function renderDraw(){
+  const full = people.length >= N;
+  $('result').replaceChildren();
+  if (!drawn){
+    $('drawRow').hidden = false;
+    $('draw').disabled = !full || !ready;
+    $('s2d').textContent = full ? '人到齊了。任何一個人按下抽籤，結果會同步給所有人。' : `還差 ${N - people.length} 個人。四個人都寫好後就能抽籤，不會抽到自己的。`;
+  } else {
+    $('drawRow').hidden = true;
+    $('s2d').textContent = '抽好了。下面是你抽到的願望，猜猜看是什麼。';
+    if (gift){
+      const box = el('div', 'reveal'), tag = el('div', 'tag');
+      tag.append(el('div', 'to', `送給 ${gift.name}`), el('div', 'zyv', gift.hint));
+      if (gift.cat) tag.append(el('div', 'cat', gift.cat));
+      const side = el('div', 'rside');
+      side.append(el('p', 'lead', `${gift.name} 想要的東西，每個字的開頭是「${gift.hint}」。`), el('p', 'msg', '猜出來就去買吧。記得保密，別讓對方知道是你抽到的。'));
+      box.append(tag, side); $('result').append(box);
+    } else if (meE){
+      $('result').append(el('p', 'msg', '找不到你的配對，請主辦人清除結果後重新抽籤。'));
+    }
+  }
+  renderAdmin();
+}
+
+function renderAdmin(){
+  const wrap = $('admin');
+  let d = wrap.querySelector('details');
+  const open = d ? d.open : false;
+  wrap.replaceChildren();
+  d = el('details'); d.open = open;
+  d.append(el('summary', null, '主辦人工具'));
+  if (!admin){
+    const row = el('div', 'btns'); row.style.marginTop = '10px';
+    const inp = el('input'); inp.type = 'text'; inp.placeholder = '輸入主辦碼'; inp.style.maxWidth = '240px'; inp.value = adminCode;
+    const go = el('button', 'btn quiet', '登入主辦人'); go.type = 'button';
+    const m = el('span', 'msg');
+    go.addEventListener('click', async () => {
+      adminCode = inp.value.trim();
+      try { admin = await rpc('admin_view', { p_room: ROOM, p_admin: adminCode }); try { sessionStorage.setItem('zygift-admin', adminCode); } catch(e){} renderAdmin(); }
+      catch(e){ m.textContent = e.message; m.className = 'msg err'; }
+    });
+    row.append(inp, go, m); d.append(row); wrap.append(d); return;
+  }
+  const map = Object.fromEntries((admin.people || []).map(p => [p.id, p]));
+  const ul = el('ul', 'pairs');
+  if (admin.pairs){
+    for (const [g, r] of Object.entries(admin.pairs)){
+      const li = el('li');
+      li.append(el('span', null, `${(map[g] || {}).name || '?'} 送給 ${(map[r] || {}).name || '?'}`), el('span', 'z', (map[r] || {}).hint || ''));
+      ul.append(li);
+    }
+  } else {
+    for (const p of admin.people || []){
+      const li = el('li'); li.append(el('span', null, p.name), el('span', 'z', p.hint));
+      const x = el('button', 'x', '移除'); x.type = 'button'; x.style.marginLeft = '8px';
+      x.addEventListener('click', async () => {
+        if (x.dataset.sure !== '1'){ x.dataset.sure = '1'; x.textContent = '確定移除'; return; }
+        x.disabled = true;
+        try { await rpc('admin_remove', { p_room: ROOM, p_admin: adminCode, p_id: p.id }); await refresh(); } catch(e){ x.textContent = e.message; }
+      });
+      li.append(x); ul.append(li);
+    }
+  }
+  d.append(ul);
+  if (admin.pairs){
+    const row = el('div', 'btns'), b = el('button', 'btn quiet', '清除抽籤結果'), m = el('span', 'msg'); b.type = 'button';
+    b.addEventListener('click', async () => {
+      if (b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = '確定清除'; m.textContent = '清除後大家可以再修改，然後重新抽籤。'; return; }
+      b.disabled = true;
+      try { await rpc('admin_reset', { p_room: ROOM, p_admin: adminCode }); await refresh(); } catch(e){ m.textContent = e.message; b.disabled = false; }
+    });
+    row.append(b, m); d.append(row);
+  }
+  wrap.append(d);
+}
+
+function render(){
+  renderShelf(); renderMine(); renderDraw();
+  if (prevDrawn === false && drawn){ const sh = $('shelf'); sh.classList.remove('shake'); void sh.offsetWidth; sh.classList.add('shake'); }
+  if (ready) prevDrawn = drawn;
+}
+
+let busy = false;
+async function refresh(){
+  if (busy) return; busy = true;
+  try {
+    const s = await rpc('room_state', { p_room: ROOM, p_token: token });
+    if (!s){ msg('gate', ERR.no_room, true); busy = false; return; }
+    N = s.size || 4; people = s.people || []; meE = s.me; gift = s.gift; drawn = !!s.drawn;
+    if (!ready){ ready = true; prevDrawn = drawn; }
+    if (adminCode && (admin || $('admin').querySelector('details[open]'))){
+      try { admin = await rpc('admin_view', { p_room: ROOM, p_admin: adminCode }); } catch(e){ admin = null; }
+    }
+    render();
+  } catch(e){ if (!ready) msg('gate', e.message, true); }
+  busy = false;
+}
+
+f.addEventListener('submit', async e => {
+  e.preventDefault();
+  if ($('save').disabled) return;
+  $('save').disabled = true; msg('msg', meE ? '儲存中…' : '送出中…');
+  try {
+    await rpc('save_entry', { p_room: ROOM, p_token: token, p_name: $('nm').value.trim(), p_hint: hint.value.trim(), p_cat: $('cat').value.trim() });
+    editing = false; dirty = false; msg('msg', ''); await refresh();
+  } catch(err){ msg('msg', err.message, true); check(); }
+});
+$('cancel').addEventListener('click', () => { editing = false; dirty = false; msg('msg', ''); renderMine(); });
+
+$('draw').addEventListener('click', async () => {
+  $('draw').disabled = true; msg('dmsg', '抽籤中…');
+  try { await rpc('do_draw', { p_room: ROOM }); msg('dmsg', ''); await refresh(); }
+  catch(err){ msg('dmsg', err.message, true); $('draw').disabled = false; }
+});
+
+if (SUPABASE_URL.includes('YOUR-PROJECT')) msg('gate', '還沒設定 Supabase：請在 index.html 最下方填入專案網址和金鑰。', true);
+else {
+  refresh();
+  setInterval(() => { if (!document.hidden && !editing) refresh(); }, 4000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+}
+}
+</script>
+</body>
+</html>
