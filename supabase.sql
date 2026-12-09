@@ -136,7 +136,25 @@ begin
   delete from entries where room = p_room and id = p_id;
 end $$;
 
-grant execute on function room_state, save_entry, delete_entry, do_draw, admin_view, admin_reset, admin_remove to anon, authenticated;
+-- After the draw: type the name you submitted with to see your result.
+-- Works in private browsing or on a new phone.
+create or replace function draw_by_name(p_room text, p_name text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare r rooms; mine entries; n int; gift jsonb;
+begin
+  select * into r from rooms where code = p_room;
+  if not found then raise exception 'no_room'; end if;
+  if r.pairs is null then raise exception 'not_drawn'; end if;
+  select count(*) into n from entries where room = p_room and lower(trim(name)) = lower(trim(p_name));
+  if n = 0 then raise exception 'no_name'; end if;
+  if n > 1 then raise exception 'dup_name'; end if;
+  select * into mine from entries where room = p_room and lower(trim(name)) = lower(trim(p_name));
+  select jsonb_build_object('me', mine.name, 'name', e.name, 'hint', e.hint, 'cat', e.cat) into gift
+    from entries e where e.id = (r.pairs ->> mine.id::text)::uuid;
+  return gift;
+end $$;
+
+grant execute on function room_state, save_entry, delete_entry, do_draw, draw_by_name, admin_view, admin_reset, admin_remove to anon, authenticated;
 
 -- Create your room. Pick a hard-to-guess room code (it goes in the link you share)
 -- and your own organizer code (keep this one to yourself).

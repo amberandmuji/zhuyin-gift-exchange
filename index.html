@@ -157,10 +157,10 @@ const ROOM = new URLSearchParams(location.search).get('room') || 'xmas2026-4peop
 
 const $ = id => document.getElementById(id);
 const ZY = [...'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ', 'ˊ', 'ˇ', 'ˋ', '˙'];
-const ERR = { locked: '已經抽籤了，願望已鎖定。', full: '名額已滿。', no_room: '找不到這個房間，請確認連結。', not_ready: '還沒到齊，不能抽籤。', bad_admin: '主辦碼不對。', bad_token: '這個瀏覽器無法建立身分，請換一個瀏覽器試試。' };
+const ERR = { locked: '已經抽籤了，願望已鎖定。', full: '名額已滿。', no_room: '找不到這個房間，請確認連結。', not_ready: '還沒到齊，不能抽籤。', bad_admin: '主辦碼不對。', bad_token: '這個瀏覽器無法建立身分，請換一個瀏覽器試試。', no_name: '找不到這個名字，請輸入你當初寫的名字。', dup_name: '有兩個人用同一個名字，請主辦人幫你查。', not_drawn: '還沒抽籤。' };
 const hint = $('hint'), f = $('f');
 let N = 4, people = [], meE = null, gift = null, drawn = false, ready = false, editing = false, dirty = false;
-let seen = new Set(), prevDrawn = null, admin = null, adminCode = '';
+let seen = new Set(), prevDrawn = null, admin = null, adminCode = '', named = null;
 
 function store(k, v){ try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch(e){ return null; } }
 let token = store('zygift-token');
@@ -242,7 +242,7 @@ function renderMine(){
     $('cancel').hidden = !meE;
     check(); return;
   }
-  if (!meE){ if (drawn) msg('gate', '這個瀏覽器認不出你，請看下面的抽籤區。'); return; }
+  if (!meE){ if (drawn) msg('gate', '抽籤完成了，到下面輸入你的名字就能看結果。'); return; }
   const card = el('div', 'mine'), info = el('div');
   info.append(el('div', 'nm', meE.name), el('div', 'zyv', meE.hint));
   if (meE.cat) info.append(el('div', 'cat', meE.cat));
@@ -279,19 +279,37 @@ function renderDraw(){
     $('s2d').textContent = full ? '人到齊了。任何一個人按下抽籤，結果會同步給所有人。' : `還差 ${N - people.length} 個人。四個人都寫好後就能抽籤，不會抽到自己的。`;
   } else {
     $('drawRow').hidden = true;
-    $('s2d').textContent = '抽好了。下面是你抽到的願望，猜猜看是什麼。';
-    if (gift){
+    $('s2d').textContent = '抽好了。看看你抽到的願望，猜猜是什麼。';
+    const g = gift || named;
+    if (g){
       const box = el('div', 'reveal'), tag = el('div', 'tag');
-      tag.append(el('div', 'to', `送給 ${gift.name}`), el('div', 'zyv', gift.hint));
-      if (gift.cat) tag.append(el('div', 'cat', gift.cat));
+      tag.append(el('div', 'to', `送給 ${g.name}`), el('div', 'zyv', g.hint));
+      if (g.cat) tag.append(el('div', 'cat', g.cat));
       const side = el('div', 'rside');
-      side.append(el('p', 'lead', `${gift.name} 想要的東西，每個字的開頭是「${gift.hint}」。`), el('p', 'msg', '猜出來就去買吧。記得保密，別讓對方知道是你抽到的。'));
+      if (named && !gift) side.append(el('p', 'msg', `${named.me}，這是你抽到的：`));
+      side.append(el('p', 'lead', `${g.name} 想要的東西，每個字的開頭是「${g.hint}」。`), el('p', 'msg', '猜出來就去買吧。記得保密，別讓對方知道是你抽到的。'));
+      if (named && !gift){
+        const back = el('button', 'btn quiet', '不是我，重新輸入'); back.type = 'button';
+        back.addEventListener('click', () => { named = null; renderDraw(); });
+        side.append(back);
+      }
       box.append(tag, side); $('result').append(box);
     } else if (meE){
       $('result').append(el('p', 'msg', '找不到你的配對，請主辦人清除結果後重新抽籤。'));
     } else {
-      const box = el('div', 'lost');
-      box.append(el('p', 'lead', '看不到你抽到的願望？'), el('p', 'msg', LOST));
+      const box = el('form', 'lost'); box.autocomplete = 'off';
+      box.append(el('p', 'lead', '輸入你的名字，看你抽到誰'), el('p', 'msg', '請輸入你寫願望時填的名字。'));
+      const row = el('div', 'btns'), inp = el('input'), go = el('button', 'btn', '看結果'), m = el('span', 'msg');
+      inp.type = 'text'; inp.maxLength = 20; inp.placeholder = '你的名字'; inp.id = 'lookup'; inp.setAttribute('aria-label', '你的名字'); inp.style.maxWidth = '260px';
+      go.type = 'submit';
+      box.addEventListener('submit', async e => {
+        e.preventDefault();
+        const name = inp.value.trim(); if (!name) return;
+        go.disabled = true; m.textContent = '查詢中…'; m.className = 'msg';
+        try { named = await rpc('draw_by_name', { p_room: ROOM, p_name: name }); renderDraw(); }
+        catch(err){ m.textContent = err.message; m.className = 'msg err'; go.disabled = false; }
+      });
+      row.append(inp, go, m); box.append(row);
       $('result').append(box);
     }
   }
