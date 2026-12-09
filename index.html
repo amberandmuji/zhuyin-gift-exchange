@@ -213,6 +213,10 @@ function check(){ $('save').disabled = !($('nm').value.trim() && hint.value.trim
 function el(tag, cls, text){ const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 function boxEl(extra){ const b = el('div', 'box full' + (extra || '')); b.innerHTML = '<svg viewBox="0 0 64 40"><use href="#bow"/></svg>'; return b; }
 const isMe = p => meE && p.id === meE.id;
+// Polling re-renders every few seconds. Only rebuild a section when what it shows has changed,
+// so text being typed there (including a 注音 word still being composed) is never wiped.
+const lastKey = {};
+function changed(part, data){ const k = JSON.stringify(data); if (lastKey[part] === k) return false; lastKey[part] = k; return true; }
 
 function renderShelf(){
   const shelf = $('shelf'); shelf.replaceChildren();
@@ -230,8 +234,9 @@ function renderShelf(){
 }
 
 function renderMine(){
-  const v = $('mineView'); v.replaceChildren();
   const showForm = ready && !drawn && (!meE || editing);
+  if (!changed('mine', [ready, drawn, editing, meE, showForm, people.length >= N])) return;
+  const v = $('mineView'); v.replaceChildren();
   f.hidden = !showForm;
   if (!ready) return;
   if (!meE && !drawn && people.length >= N){ f.hidden = true; msg('gate', `已經有 ${N} 個人寫好了，這次名額滿了。`); return; }
@@ -272,6 +277,8 @@ function renderMine(){
 
 function renderDraw(){
   const full = people.length >= N;
+  if (!drawn){ $('draw').disabled = !full || !ready; }
+  if (!changed('draw', [drawn, full, ready, people.length, gift, named, !!meE])){ renderAdmin(); return; }
   $('result').replaceChildren();
   if (!drawn){
     $('drawRow').hidden = false;
@@ -319,6 +326,7 @@ function renderDraw(){
 function renderAdmin(){
   const wrap = $('admin');
   let d = wrap.querySelector('details');
+  if (!changed('admin', admin)) return;
   const open = d ? d.open : false;
   wrap.replaceChildren();
   d = el('details'); d.open = open;
